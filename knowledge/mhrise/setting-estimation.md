@@ -3,7 +3,7 @@ type: Algorithm
 title: 設定推測（テーブル移行から）
 description: 本前兆（AT 当選）ごとに確定したテーブル予想を並べ、テーブル移行率から設定1〜6それぞれの割合を計算する方法。
 tags: [mhrise, estimation, setting-estimation]
-generated: { by: "claude-code/claude-opus-5-5", at: "2026-11-25T13:58:45Z" }
+generated: { by: "claude-code/claude-opus-5-5", at: "2026-11-28T06:37:01Z" }
 sources:
   - id: quest-tables-ts
     resource: ../../src/machines/mhrise/questTables.ts
@@ -23,6 +23,18 @@ sources:
   - id: quest-table-test
     resource: ../../src/machines/mhrise/QuestTable.test.tsx
     title: src/machines/mhrise/QuestTable.test.tsx（2026-11-25 時点）
+  - id: setting-group-ts
+    resource: ../../src/machines/mhrise/settingEstimation.ts
+    title: src/machines/mhrise/settingEstimation.ts（低設定・高設定の合計を追加後、2026-11-28 時点）
+  - id: setting-group-test
+    resource: ../../src/machines/mhrise/settingEstimation.test.ts
+    title: src/machines/mhrise/settingEstimation.test.ts（低設定・高設定の合計を追加後、2026-11-28 時点）
+  - id: setting-group-tsx
+    resource: ../../src/machines/mhrise/QuestTable.tsx
+    title: src/machines/mhrise/QuestTable.tsx（低設定・高設定の合計を追加後、2026-11-28 時点）
+  - id: setting-group-tsx-test
+    resource: ../../src/machines/mhrise/QuestTable.test.tsx
+    title: src/machines/mhrise/QuestTable.test.tsx（低設定・高設定の合計を追加後、2026-11-28 時点）
   - id: nana-press
     resource: https://nana-press.com/kaiseki/machine/837/25362/
     title: なな徹「【スマスロ モンハンライズ】クエストテーブルの詳細（移行抽選や示唆演出など）」（更新日 2026/03/25 時点）
@@ -36,17 +48,23 @@ sources:
 
 クエストテーブル画面の「n回目のテーブル予想」の一覧の下に、「設定推測」の欄を出す。[^quest-table-tsx]
 
-| 確定した予想 | 表示                                                    |
-| ------------ | ------------------------------------------------------- |
-| 0個          | 欄を出さない                                            |
-| 1個          | 見出しと「本前兆2回目から設定の割合を表示します。」だけ |
-| 2個以上      | 設定1〜設定6 の割合（小数1桁の %）                      |
+| 確定した予想 | 表示                                                                                                        |
+| ------------ | ----------------------------------------------------------------------------------------------------------- |
+| 0個          | 欄を出さない                                                                                                |
+| 1個          | 見出しと「本前兆2回目から設定の割合を表示します。」だけ                                                     |
+| 2個以上      | 設定1〜設定6 の割合（小数1桁の %）と、その下に低設定（1〜3）・高設定（4〜6）の合計、さらに下に「低:高」の比 |
 
 テストでは「大社跡でフェイク前兆 → 寒冷群島で本前兆」を1セットとし、2セット後に設定1〜6 が 21.5／21.0／20.5／14.6／11.8／10.7% と出ることを確かめている。どちらの予想もテーブルA（57.7%）と予想されるので、A → A として計算した値。[^quest-table-test]
+
+低設定（1〜3）・高設定（4〜6）は、2026-11-28 にユーザーの依頼で追加した。設定1〜3 と設定4〜6 の割合をそれぞれ足し、小数1桁の % で出す。足すのは丸める前の値で、画面に出ている各設定の値を足し直したものではない。同じ A → A で、低設定 62.9%・高設定 37.1% と出ることを確かめている（表示済みの 21.5＋21.0＋20.5 を足すと 63.0 になり、合わない）。予想が1個以下のときは出さない。[^setting-group-tsx] [^setting-group-tsx-test]
+
+その下に、低設定と高設定の比を `低:高 = 1.70 : 1` の形で1行出す（2026-11-28 にユーザーが形を選んで追加）。小さいほうを 1 とし、大きいほうを小数2桁で出す。高設定のほうが多ければ `低:高 = 1 : 3.06` のように右側に数字が付く。比は丸める前の合計から計算する（A → A なら 146.5 ÷ 86.4 = 1.6956… で `1.70 : 1`）。小さいほうが 0% のときは比を出せないので `低:高 = -`。[^setting-group-tsx] [^setting-group-tsx-test]
 
 # 実装
 
 - `calcSettingRates(predictions: TableRates[]): Record<Setting, number>`：本前兆ごとのテーブル予想（古い順）を受け取り、設定1〜6の割合（%）を返す。[^setting-estimation-ts]
+- `calcSettingGroupRates(rates: Record<Setting, number>): { low: number; high: number }`：`calcSettingRates` の結果から、low = 設定1〜3 の合計、high = 設定4〜6 の合計（%、丸めない）を返す。全設定 0 なら両方 0。入力は変更しない。[^setting-group-ts] [^setting-group-test]
+- `formatSettingGroupRatio({ low, high }): string`：小さいほうを 1 とした比の文字列を返す。low >= high なら `"<low/high を小数2桁> : 1"`、low < high なら `"1 : <high/low を小数2桁>"`。同じなら `"1.00 : 1"`。小さいほうが 0（両方 0 を含む）なら `"-"`。[^setting-group-ts] [^setting-group-test]
 - 内部の `decideTable(rates)` が、予想ごとにいちばん割合が高いテーブルを1つ選ぶ。4テーブルとも同じ割合なら選べない（`null`）。[^setting-estimation-ts]
 - 内部の `likelihood(tables, setting)` が、選んだテーブルの並びの移行率を掛け合わせる。[^setting-estimation-ts]
 - 入力の配列は変更しない。[^setting-estimation-test]
@@ -109,5 +127,13 @@ A → A は、A → A の移行率（50.0／48.8／47.7／34.0／27.4／25.0）�
 [^quest-table-tsx]: src/machines/mhrise/QuestTable.tsx（2026-11-25 時点）
 
 [^quest-table-test]: src/machines/mhrise/QuestTable.test.tsx（2026-11-25 時点）
+
+[^setting-group-ts]: src/machines/mhrise/settingEstimation.ts（低設定・高設定の合計を追加後、2026-11-28 時点）
+
+[^setting-group-test]: src/machines/mhrise/settingEstimation.test.ts（低設定・高設定の合計を追加後、2026-11-28 時点）
+
+[^setting-group-tsx]: src/machines/mhrise/QuestTable.tsx（低設定・高設定の合計を追加後、2026-11-28 時点）
+
+[^setting-group-tsx-test]: src/machines/mhrise/QuestTable.test.tsx（低設定・高設定の合計を追加後、2026-11-28 時点）
 
 [^nana-press]: なな徹「【スマスロ モンハンライズ】クエストテーブルの詳細（移行抽選や示唆演出など）」（更新日 2026/03/25 時点）

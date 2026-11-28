@@ -292,6 +292,72 @@ describe("QuestTable", () => {
     expect(screen.queryByText("本前兆2回目から設定の割合を表示します。")).not.toBeInTheDocument();
   });
 
+  it("確定した予想が2個のとき、設定1〜6の下に低設定（1〜3）・高設定（4〜6）の割合を丸める前の合計で出す", async () => {
+    render(<QuestTable />);
+    const user = userEvent.setup();
+    // 大社跡・フェイク前兆 → 寒冷群島・本前兆 を2セット（A → A）
+    for (let i = 0; i < 2; i++) {
+      await user.click(screen.getByRole("radio", { name: "大社跡" }));
+      await user.click(screen.getByRole("button", { name: "フェイク前兆" }));
+      await user.click(screen.getByRole("radio", { name: "寒冷群島" }));
+      await user.click(screen.getByRole("button", { name: "本前兆" }));
+    }
+    const section = screen.getByLabelText("設定推測");
+    const read = (label: string) =>
+      within(section).getByText(label).nextElementSibling?.textContent;
+    // 表示済みの 21.5 + 21.0 + 20.5 = 63.0 ではなく、丸める前の合計 62.903… → 62.9%
+    expect({
+      low: read("低設定（1〜3）"),
+      high: read("高設定（4〜6）"),
+    }).toEqual({
+      low: "62.9%",
+      high: "37.1%",
+    });
+    // 既存の設定1〜6の表示は変わらない
+    expect(read("設定1")).toBe("21.5%");
+    expect(read("設定6")).toBe("10.7%");
+    // 設定6 より後ろ（下）に、低設定 → 高設定 の順で出る
+    const s6 = within(section).getByText("設定6");
+    const low = within(section).getByText("低設定（1〜3）");
+    const high = within(section).getByText("高設定（4〜6）");
+    expect(s6.compareDocumentPosition(low) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(low.compareDocumentPosition(high) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("確定した予想が2個のとき、高設定（4〜6）の下に「低:高 = 1.70 : 1」の1行を出す", async () => {
+    render(<QuestTable />);
+    const user = userEvent.setup();
+    // 大社跡・フェイク前兆 → 寒冷群島・本前兆 を2セット（A → A）
+    for (let i = 0; i < 2; i++) {
+      await user.click(screen.getByRole("radio", { name: "大社跡" }));
+      await user.click(screen.getByRole("button", { name: "フェイク前兆" }));
+      await user.click(screen.getByRole("radio", { name: "寒冷群島" }));
+      await user.click(screen.getByRole("button", { name: "本前兆" }));
+    }
+    const section = screen.getByLabelText("設定推測");
+    const ratio = within(section).getByText(/^低:高 = /);
+    // 146.5 / 86.4 = 1.6956… → 1.70
+    expect(ratio.textContent).toBe("低:高 = 1.70 : 1");
+    // 高設定（4〜6）の値より後ろ（下）に出る
+    const highValue = within(section).getByText("高設定（4〜6）").nextElementSibling;
+    expect(
+      highValue?.compareDocumentPosition(ratio)! & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("確定した予想が1個のときは、低設定（1〜3）・高設定（4〜6）を出さない", async () => {
+    render(<QuestTable />);
+    const user = userEvent.setup();
+    // 大社跡・フェイク前兆 → 寒冷群島・本前兆
+    await user.click(screen.getByRole("button", { name: "フェイク前兆" }));
+    await user.click(screen.getByRole("radio", { name: "寒冷群島" }));
+    await user.click(screen.getByRole("button", { name: "本前兆" }));
+    const section = screen.getByLabelText("設定推測");
+    expect(within(section).queryByText("低設定（1〜3）")).toBeNull();
+    expect(within(section).queryByText("高設定（4〜6）")).toBeNull();
+    expect(within(section).queryByText(/^低:高/)).toBeNull();
+  });
+
   it("確定した予想が0個（初期表示）のときは、設定推測を出さない", () => {
     render(<QuestTable />);
     expect(screen.queryByLabelText("設定推測")).toBeNull();

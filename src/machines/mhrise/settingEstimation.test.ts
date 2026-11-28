@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import type { TableRates } from "./questTables";
-import { calcSettingRates } from "./settingEstimation";
+import {
+  calcSettingGroupRates,
+  calcSettingRates,
+  formatSettingGroupRatio,
+} from "./settingEstimation";
 import type { Setting } from "./tableTransitions";
 
 const t = (rates: Partial<TableRates>): TableRates => ({
@@ -121,5 +125,106 @@ describe("calcSettingRates", () => {
       calcSettingRates(predictions);
       expect(predictions).toEqual(snapshot);
     });
+  });
+});
+
+describe("calcSettingGroupRates", () => {
+  it("low は設定1〜3、high は設定4〜6 の合計", () => {
+    expect(calcSettingGroupRates({ 1: 10, 2: 20, 3: 30, 4: 15, 5: 15, 6: 10 })).toEqual({
+      low: 60,
+      high: 40,
+    });
+  });
+
+  it("全設定 0 なら low・high とも 0", () => {
+    expect(calcSettingGroupRates({ ...ALL_ZERO })).toEqual({ low: 0, high: 0 });
+  });
+
+  it("片側だけに割合があるとき、もう片側は 0", () => {
+    expect(calcSettingGroupRates({ 1: 0, 2: 0, 3: 0, 4: 50, 5: 30, 6: 20 })).toEqual({
+      low: 0,
+      high: 100,
+    });
+  });
+
+  it("各設定を丸めずに足す（小数の端数が消えない）", () => {
+    const result = calcSettingGroupRates({
+      1: 0.04,
+      2: 0.04,
+      3: 0.04,
+      4: 33.24,
+      5: 33.32,
+      6: 33.32,
+    });
+    expect(result.low).toBeCloseTo(0.12, 10);
+    expect(result.high).toBeCloseTo(99.88, 10);
+  });
+
+  it("戻り値のキーは low と high だけ", () => {
+    const result = calcSettingGroupRates({ 1: 10, 2: 20, 3: 30, 4: 15, 5: 15, 6: 10 });
+    expect(Object.keys(result).sort()).toEqual(["high", "low"]);
+  });
+
+  it("calcSettingRates の A → A の結果を渡すと low ≈ 146.5/232.9、high ≈ 86.4/232.9", () => {
+    const rates = calcSettingRates([t({ tableA: 100 }), t({ tableA: 100 })]);
+    const result = calcSettingGroupRates(rates);
+    expect(result.low).toBeCloseTo((146.5 / 232.9) * 100, 6);
+    expect(result.high).toBeCloseTo((86.4 / 232.9) * 100, 6);
+    expect(result.low + result.high).toBeCloseTo(100, 6);
+  });
+
+  it("入力のオブジェクトを変更しない", () => {
+    const input = { 1: 10, 2: 20, 3: 30, 4: 15, 5: 15, 6: 10 };
+    const snapshot = { ...input };
+    calcSettingGroupRates(input);
+    expect(input).toEqual(snapshot);
+  });
+});
+
+describe("formatSettingGroupRatio", () => {
+  describe("小さいほうを 1 とした比", () => {
+    it.each([
+      [{ low: 60, high: 40 }, "1.50 : 1"],
+      [{ low: 25, high: 75 }, "1 : 3.00"],
+      [{ low: 50, high: 50 }, "1.00 : 1"],
+    ])("%o → %s", (input, expected) => {
+      expect(formatSettingGroupRatio(input)).toBe(expected);
+    });
+
+    it("大きいほうは小数2桁に丸める（70 / 30 = 2.333… → 2.33）", () => {
+      expect(formatSettingGroupRatio({ low: 30, high: 70 })).toBe("1 : 2.33");
+      expect(formatSettingGroupRatio({ low: 70, high: 30 })).toBe("2.33 : 1");
+    });
+  });
+
+  describe("小さいほうが 0 なら比を出せない", () => {
+    it.each([[{ low: 0, high: 0 }], [{ low: 0, high: 100 }], [{ low: 100, high: 0 }]])(
+      "%o → -",
+      (input) => {
+        expect(formatSettingGroupRatio(input)).toBe("-");
+      },
+    );
+  });
+
+  describe("calcSettingRates → calcSettingGroupRates の結果", () => {
+    it("A → A は 146.5 / 86.4 = 1.6956… なので 1.70 : 1", () => {
+      const groups = calcSettingGroupRates(
+        calcSettingRates([t({ tableA: 100 }), t({ tableA: 100 })]),
+      );
+      expect(formatSettingGroupRatio(groups)).toBe("1.70 : 1");
+    });
+
+    it("A → 天国準備 は 68.0 / 22.2 = 3.063… なので 1 : 3.06", () => {
+      const groups = calcSettingGroupRates(
+        calcSettingRates([t({ tableA: 100 }), t({ heavenPrep: 100 })]),
+      );
+      expect(formatSettingGroupRatio(groups)).toBe("1 : 3.06");
+    });
+  });
+
+  it("入力のオブジェクトを変更しない", () => {
+    const input = { low: 60, high: 40 };
+    formatSettingGroupRatio(input);
+    expect(input).toEqual({ low: 60, high: 40 });
   });
 });

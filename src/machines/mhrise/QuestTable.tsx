@@ -11,7 +11,11 @@ import {
   recordOmen,
   TABLE_LABELS,
 } from "./questTables";
-import { calcSettingRates } from "./settingEstimation";
+import {
+  calcSettingGroupRates,
+  calcSettingRates,
+  formatSettingGroupRatio,
+} from "./settingEstimation";
 import { SETTINGS } from "./tableTransitions";
 
 export const QuestTable = () => {
@@ -25,6 +29,8 @@ export const QuestTable = () => {
   const result = calcCumulativeTableRates(questState.history);
   // 確定した予想（古い順）から求めた各設定の割合（予想が 2 個以上のときだけ表示する）
   const settingRates = calcSettingRates(questState.predictions.map((p) => p.rates));
+  // 低設定（1〜3）・高設定（4〜6）の割合（丸める前の値の合計）
+  const settingGroupRates = calcSettingGroupRates(settingRates);
   return (
     <section className="rounded-xl border border-gray-300 bg-white p-3">
       <h2 className="mb-2 text-lg font-bold">クエストテーブル</h2>
@@ -164,14 +170,31 @@ export const QuestTable = () => {
             // テーブル移行が 1 回もないと設定差が出ないので、案内だけ出す
             <p className="text-xs text-gray-600">本前兆2回目から設定の割合を表示します。</p>
           ) : (
-            <dl className="grid grid-cols-6 gap-1 text-center text-xs">
-              {SETTINGS.map((setting) => (
-                <div key={setting}>
-                  <dt className="text-gray-600">設定{setting}</dt>
-                  <dd className="font-bold tabular-nums">{settingRates[setting].toFixed(1)}%</dd>
+            <>
+              <dl className="grid grid-cols-6 gap-1 text-center text-xs">
+                {SETTINGS.map((setting) => (
+                  <div key={setting}>
+                    <dt className="text-gray-600">設定{setting}</dt>
+                    <dd className="font-bold tabular-nums">{settingRates[setting].toFixed(1)}%</dd>
+                  </div>
+                ))}
+              </dl>
+              {/* 設定1〜6 の丸める前の値を、低設定・高設定にまとめて出す */}
+              <dl className="mt-1 grid grid-cols-2 gap-1 text-center text-xs">
+                <div>
+                  <dt className="text-gray-600">低設定（1〜3）</dt>
+                  <dd className="font-bold tabular-nums">{settingGroupRates.low.toFixed(1)}%</dd>
                 </div>
-              ))}
-            </dl>
+                <div>
+                  <dt className="text-gray-600">高設定（4〜6）</dt>
+                  <dd className="font-bold tabular-nums">{settingGroupRates.high.toFixed(1)}%</dd>
+                </div>
+              </dl>
+              {/* 低設定と高設定の比（小さいほうを 1 とする） */}
+              <p className="mt-1 text-center text-xs font-bold tabular-nums">
+                {`低:高 = ${formatSettingGroupRatio(settingGroupRates)}`}
+              </p>
+            </>
           )}
         </section>
       )}

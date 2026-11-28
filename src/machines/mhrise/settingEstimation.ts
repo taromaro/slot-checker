@@ -43,3 +43,21 @@ export const calcSettingRates = (predictions: TableRates[]): Record<Setting, num
   });
   return result;
 };
+
+// 各設定の割合（%）を、低設定（1〜3）と高設定（4〜6）にまとめた合計を求める。
+// 画面の設定ごとの表示は小数1桁に丸めているが、丸めた値を足すと誤差が積み上がるため、
+// 丸める前の値をそのまま足す。入力のオブジェクトは変更しない。
+export const calcSettingGroupRates = (
+  rates: Record<Setting, number>,
+): { low: number; high: number } => ({
+  low: rates[1] + rates[2] + rates[3],
+  high: rates[4] + rates[5] + rates[6],
+});
+
+// 低設定と高設定の割合を、小さいほうを 1 とした比の文字列にする（大きいほうは小数2桁）。
+// 例: low 60・high 40 → "1.50 : 1"、low 25・high 75 → "1 : 3.00"。同じなら low 側を大きいほうとして "1.00 : 1"。
+// 小さいほうが 0（両方 0 を含む）だと 0 除算になり比を出せないので "-" を返す。
+export const formatSettingGroupRatio = ({ low, high }: { low: number; high: number }): string => {
+  if (Math.min(low, high) === 0) return "-";
+  return low >= high ? `${(low / high).toFixed(2)} : 1` : `1 : ${(high / low).toFixed(2)}`;
+};

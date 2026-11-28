@@ -1,5 +1,10 @@
 # Bundle history
 
+## 2026-11-28
+
+- **Update**: [設定推測（テーブル移行から）](mhrise/setting-estimation.md) の「画面」と「実装」に、低設定（1〜3）・高設定（4〜6）の合計表示と `calcSettingGroupRates` を追記（ユーザーの依頼）。丸める前の値を足す。
+- **Update**: [設定推測（テーブル移行から）](mhrise/setting-estimation.md) に、低設定と高設定の比（`低:高 = 1.70 : 1` の形）と `formatSettingGroupRatio` を追記（ユーザーが表示の形を選んだ）。
+
 ## 2026-11-26
 
 - **Update**: [テーブル推測](mhrise/table-estimation.md) の「画面」に「一つ前に戻す」ボタンを追記。前兆ボタンの操作を1回ずつ取り消せる（本前兆での確定も取り消せる）。
