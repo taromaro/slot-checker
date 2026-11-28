@@ -1,5 +1,8 @@
 export const FIELDS = ["大社跡", "寒冷群島", "溶岩洞"] as const;
-export const OMENS = ["本前兆", "フェイク前兆"] as const;
+// 前兆の種類
+// - 書き換え：フェイク前兆の動きだったのが、ある瞬間に本前兆に書き換わるもの。
+//   AT 当選でテーブル移行もある。フィールドはフェイク前兆の選択率で選ばれていた。
+export const OMENS = ["本前兆", "フェイク前兆", "書き換え"] as const;
 export const FIELD_BG: Record<Field, string> = {
   大社跡: "bg-blue-200",
   寒冷群島: "bg-green-200",
@@ -194,11 +197,13 @@ const tableSelectionRate = (table: Table, questCount: number, field: Field, omen
   if (questCount > table.quest.length) {
     return 0;
   }
+  // 書き換えは、フィールドがフェイク前兆の選択率で選ばれていたので、計算ではフェイク前兆として扱う
+  const selectedAs = omen === "本前兆" ? "本前兆" : "フェイク前兆";
   // その前兆になる見込み：本前兆はクエスト成功期待度、フェイク前兆は（100 − 成功期待度）
   const expectation = table.questExpectation[questCount - 1];
-  const omenRate = omen === "本前兆" ? expectation : 100 - expectation;
+  const omenRate = selectedAs === "本前兆" ? expectation : 100 - expectation;
   // その前兆のときに、このフィールドが選ばれる見込み
-  const fieldRate = table.quest[questCount - 1][omen]?.[field] ?? 0;
+  const fieldRate = table.quest[questCount - 1][selectedAs]?.[field] ?? 0;
   return omenRate * fieldRate;
 };
 
@@ -259,15 +264,17 @@ export const MAX_QUEST_COUNT = 7;
 export type TableRates = ReturnType<typeof calcCumulativeTableRates>;
 
 export type Prediction = {
-  // 本前兆の回を含む、確定までのクエスト回数
+  // 本前兆（または書き換え）の回を含む、確定までのクエスト回数
   questCount: number;
+  // 予想を確定させた回の前兆
+  omen: "本前兆" | "書き換え";
   rates: TableRates;
 };
 
 export type QuestState = {
   // 進行中の予想のクエスト履歴（配列の 0 番目が 1 回目）
   history: QuestRecord[];
-  // 本前兆で確定したテーブル予想（配列の 0 番目が 1 回目の予想）
+  // 本前兆（または書き換え）で確定したテーブル予想（配列の 0 番目が 1 回目の予想）
   predictions: Prediction[];
 };
 
@@ -276,21 +283,21 @@ export const INITIAL_QUEST_STATE: QuestState = { history: [], predictions: [] };
 // 前兆ボタンを押したときの状態の変化
 // - フェイク前兆：履歴に追加して予想を続ける（7 回目にフェイク前兆はないので、6 回目までのときだけ）
 // - 本前兆：本前兆の回も含めた履歴で予想を確定し、履歴を空にして次の予想を始める
+// - 書き換え：本前兆に書き換わるので、本前兆と同じく予想を確定する。
+//   ただし元はフェイク前兆なので、フェイク前兆のない 7 回目には起こらない（state をそのまま返す）
 export const recordOmen = (state: QuestState, record: QuestRecord): QuestState => {
   const history = [...state.history, record];
-  if (record.omen === "本前兆") {
-    return {
-      history: [],
-      predictions: [
-        ...state.predictions,
-        { questCount: history.length, rates: calcCumulativeTableRates(history) },
-      ],
-    };
-  }
-  if (history.length >= MAX_QUEST_COUNT) {
+  const { omen } = record;
+  if (omen !== "本前兆" && history.length >= MAX_QUEST_COUNT) {
+    // 7 回目にフェイク前兆（とそれが書き換わったもの）はないので、記録しない
     return state;
   }
-  return { ...state, history };
+  if (omen === "フェイク前兆") {
+    return { ...state, history };
+  }
+  // 本前兆・書き換え：その回も含めた履歴で予想を確定し、履歴を空にして次の予想を始める
+  const prediction = { questCount: history.length, omen, rates: calcCumulativeTableRates(history) };
+  return { history: [], predictions: [...state.predictions, prediction] };
 };
 
 // テーブル名（表示順。同率で一番高いときは先のテーブルを予想する）

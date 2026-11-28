@@ -50,7 +50,7 @@ export const QuestTable = () => {
           </label>
         ))}
       </div>
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className="mt-3 grid grid-cols-3 gap-2">
         {OMENS.map((item) => (
           <button
             key={item}
@@ -140,7 +140,7 @@ export const QuestTable = () => {
             >
               <h3 className="mb-1 text-sm font-bold">{index + 1}回目のテーブル予想</h3>
               <p className="mb-1 text-xs text-gray-600">
-                クエスト{prediction.questCount}回目で本前兆
+                クエスト{prediction.questCount}回目で{prediction.omen}
               </p>
               <dl className="grid grid-cols-4 gap-1 text-center text-xs">
                 {TABLE_LABELS.map((row) => (

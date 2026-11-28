@@ -593,4 +593,85 @@ describe("QuestTable", () => {
       expect(undoButton()).toBeEnabled();
     });
   });
+
+  describe("書き換え", () => {
+    it("前兆ボタンは「本前兆」「フェイク前兆」「書き換え」の3つで、この順に並ぶ", () => {
+      render(<QuestTable />);
+      const omenNames = screen
+        .getAllByRole("button")
+        .map((b) => b.textContent)
+        .filter((name) => name === "本前兆" || name === "フェイク前兆" || name === "書き換え");
+      expect(omenNames).toEqual(["本前兆", "フェイク前兆", "書き換え"]);
+    });
+
+    it("書き換えで確定した予想は「クエスト2回目で書き換え」になり、割合はフェイク前兆として計算した値になる", async () => {
+      render(<QuestTable />);
+      const user = userEvent.setup();
+      // 大社跡・フェイク前兆 → 寒冷群島・書き換え
+      await user.click(screen.getByRole("button", { name: "フェイク前兆" }));
+      await user.click(screen.getByRole("radio", { name: "寒冷群島" }));
+      await user.click(screen.getByRole("button", { name: "書き換え" }));
+      const first = screen.getByRole("listitem", { name: "1回目のテーブル予想" });
+      expect(within(first).getByText(/^クエスト\d+回目で/).textContent).toBe(
+        "クエスト2回目で書き換え",
+      );
+      // [大社跡 フェイク前兆, 寒冷群島 フェイク前兆] として計算した値
+      // （本前兆で確定した場合の 57.7 / 6.4 / 35.9 / 0.0 とは異なる）
+      expect(predictionRates(1)).toEqual({
+        tableA: "51.9%",
+        tableB: "6.4%",
+        heavenPrep: "41.7%",
+        heaven: "0.0%",
+      });
+    });
+
+    it("書き換えで確定したあと「一つ前に戻す」と、予想が消え、書き換えを押す前の履歴に戻る", async () => {
+      render(<QuestTable />);
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "フェイク前兆" }));
+      await user.click(screen.getByRole("button", { name: "書き換え" }));
+      await user.click(screen.getByRole("button", { name: "一つ前に戻す" }));
+      expect(screen.queryByRole("listitem", { name: "1回目のテーブル予想" })).toBeNull();
+      expect(screen.getByText(/^クエスト\d+回目$/).textContent).toBe("クエスト1回目");
+      expect(rates()).toEqual({
+        tableA: "37.9%",
+        tableB: "33.7%",
+        heavenPrep: "28.4%",
+        heaven: "0.0%",
+      });
+    });
+
+    it("書き換えで確定した予想も設定推測に入り、本前兆の予想と合わせて2個で設定1〜6の割合が出る", async () => {
+      render(<QuestTable />);
+      const user = userEvent.setup();
+      // 大社跡・フェイク前兆 → 寒冷群島・書き換え
+      await user.click(screen.getByRole("button", { name: "フェイク前兆" }));
+      await user.click(screen.getByRole("radio", { name: "寒冷群島" }));
+      await user.click(screen.getByRole("button", { name: "書き換え" }));
+      // 大社跡・フェイク前兆 → 寒冷群島・本前兆
+      await user.click(screen.getByRole("radio", { name: "大社跡" }));
+      await user.click(screen.getByRole("button", { name: "フェイク前兆" }));
+      await user.click(screen.getByRole("radio", { name: "寒冷群島" }));
+      await user.click(screen.getByRole("button", { name: "本前兆" }));
+      const section = screen.getByLabelText("設定推測");
+      const read = (label: string) =>
+        within(section).getByText(label).nextElementSibling?.textContent;
+      // 1個目 {A 51.9, B 6.4, 天国準備 41.7} → 2個目 {A 57.7, B 6.4, 天国準備 35.9} はどちらもテーブルA（A → A）
+      expect({
+        s1: read("設定1"),
+        s2: read("設定2"),
+        s3: read("設定3"),
+        s4: read("設定4"),
+        s5: read("設定5"),
+        s6: read("設定6"),
+      }).toEqual({
+        s1: "21.5%",
+        s2: "21.0%",
+        s3: "20.5%",
+        s4: "14.6%",
+        s5: "11.8%",
+        s6: "10.7%",
+      });
+    });
+  });
 });

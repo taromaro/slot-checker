@@ -3,7 +3,9 @@ import { describe } from "vitest";
 import {
   calcCumulativeTableRates,
   calcTableRates,
+  FIELDS,
   INITIAL_QUEST_STATE,
+  OMENS,
   predictTableLabel,
   recordOmen,
 } from "./questTables";
@@ -135,6 +137,7 @@ describe("recordOmen", () => {
       predictions: [
         {
           questCount: 2,
+          omen: "本前兆",
           rates: calcCumulativeTableRates([
             { field: "大社跡", omen: "フェイク前兆" },
             { field: "寒冷群島", omen: "本前兆" },
@@ -151,6 +154,7 @@ describe("recordOmen", () => {
     expect(third.predictions).toEqual([
       {
         questCount: 2,
+        omen: "本前兆",
         rates: calcCumulativeTableRates([
           { field: "大社跡", omen: "フェイク前兆" },
           { field: "大社跡", omen: "本前兆" },
@@ -158,6 +162,7 @@ describe("recordOmen", () => {
       },
       {
         questCount: 1,
+        omen: "本前兆",
         rates: calcCumulativeTableRates([{ field: "溶岩洞", omen: "本前兆" }]),
       },
     ]);
@@ -183,6 +188,7 @@ describe("recordOmen", () => {
     expect(finished.predictions).toEqual([
       {
         questCount: 7,
+        omen: "本前兆",
         rates: calcCumulativeTableRates([...state.history, { field: "大社跡", omen: "本前兆" }]),
       },
     ]);
@@ -193,6 +199,7 @@ describe("recordOmen", () => {
     expect(state.predictions).toEqual([
       {
         questCount: 1,
+        omen: "本前兆",
         rates: calcCumulativeTableRates([{ field: "大社跡", omen: "本前兆" }]),
       },
     ]);
@@ -207,6 +214,76 @@ describe("recordOmen", () => {
     state = recordOmen(state, { field: "大社跡", omen: "フェイク前兆" });
     state = recordOmen(state, { field: "大社跡", omen: "本前兆" });
     expect(state.predictions.map((p) => p.questCount)).toEqual([2, 1, 3]);
+  });
+});
+
+describe("書き換え", () => {
+  it("OMENS は 本前兆・フェイク前兆・書き換え の順", () => {
+    expect(OMENS).toEqual(["本前兆", "フェイク前兆", "書き換え"]);
+  });
+
+  it.each(FIELDS.flatMap((field) => [1, 2, 3, 4, 5, 6, 7].map((n) => [n, field] as const)))(
+    "calcTableRates: %i回目・%s の書き換えはフェイク前兆と同じ割合",
+    (questCount, field) => {
+      expect(calcTableRates(questCount, field, "書き換え")).toEqual(
+        calcTableRates(questCount, field, "フェイク前兆"),
+      );
+    },
+  );
+
+  it("calcCumulativeTableRates: [大社跡 フェイク前兆, 寒冷群島 書き換え] は [大社跡 フェイク前兆, 寒冷群島 フェイク前兆] と同じ", () => {
+    expect(
+      calcCumulativeTableRates([
+        { field: "大社跡", omen: "フェイク前兆" },
+        { field: "寒冷群島", omen: "書き換え" },
+      ]),
+    ).toEqual(
+      calcCumulativeTableRates([
+        { field: "大社跡", omen: "フェイク前兆" },
+        { field: "寒冷群島", omen: "フェイク前兆" },
+      ]),
+    );
+  });
+
+  it("recordOmen: 書き換えは、その回も含めた履歴で予想を確定し（omen は 書き換え、rates はフェイク前兆として計算）、履歴を空にする", () => {
+    const afterFake = recordOmen(INITIAL_QUEST_STATE, { field: "大社跡", omen: "フェイク前兆" });
+    const state = recordOmen(afterFake, { field: "寒冷群島", omen: "書き換え" });
+    expect(state).toEqual({
+      history: [],
+      predictions: [
+        {
+          questCount: 2,
+          omen: "書き換え",
+          rates: calcCumulativeTableRates([
+            { field: "大社跡", omen: "フェイク前兆" },
+            { field: "寒冷群島", omen: "フェイク前兆" },
+          ]),
+        },
+      ],
+    });
+  });
+
+  it("recordOmen: 6回目までフェイク前兆のあと、7回目の書き換えは記録せず同じ state を返す", () => {
+    let state = INITIAL_QUEST_STATE;
+    for (let i = 0; i < 6; i++) {
+      state = recordOmen(state, { field: "大社跡", omen: "フェイク前兆" });
+    }
+    expect(state.history).toHaveLength(6);
+    expect(recordOmen(state, { field: "大社跡", omen: "書き換え" })).toBe(state);
+  });
+
+  it("recordOmen: 書き換えで確定したあとは 1 回目から数え直し、続く本前兆の予想は omen 本前兆で後ろに足される", () => {
+    let state = INITIAL_QUEST_STATE;
+    state = recordOmen(state, { field: "大社跡", omen: "フェイク前兆" });
+    state = recordOmen(state, { field: "大社跡", omen: "フェイク前兆" });
+    state = recordOmen(state, { field: "大社跡", omen: "書き換え" });
+    state = recordOmen(state, { field: "大社跡", omen: "フェイク前兆" });
+    state = recordOmen(state, { field: "大社跡", omen: "本前兆" });
+    expect(state.predictions.map((p) => [p.questCount, p.omen])).toEqual([
+      [3, "書き換え"],
+      [2, "本前兆"],
+    ]);
+    expect(state.history).toEqual([]);
   });
 });
 
