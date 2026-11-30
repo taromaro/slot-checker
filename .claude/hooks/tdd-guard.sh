@@ -20,6 +20,7 @@ block() {
 }
 
 main_msg="src/ は本体から編集できません。テストは red エージェント、実装は green エージェントに Agent ツールで依頼してください。"
+bash_msg="Bash で src/ のファイルを書き換えることはできません。Edit / Write ツールを使ってください（本体からは red / green エージェント経由で）。"
 
 is_test() { [[ "$1" =~ \.test\.tsx?$ ]]; }
 
@@ -41,12 +42,19 @@ case "$tool" in
     ;;
   Bash)
     # ファイル編集は Edit / Write で行う。Bash で src/ に書き込むコマンドは誰でもブロック
+    # コマンドを | ; & && || で区切り、src/ を含む区切りごとに「書き込みか」を見る
+    # （src/ を読むだけのコマンド、例: cp src/x /tmp/y や vitest run src/ | sed ... は通す）
     cmd=$(jq -r '.tool_input.command // empty' <<<"$input")
     [[ "$cmd" == *src/* ]] || exit 0
-    stripped=$(sed -E 's/[0-9]*>&[0-9]+//g; s#[0-9]*>+ *(/dev/null|/tmp/[^ ]*)##g' <<<"$cmd")
-    if grep -Eq '(^|[^0-9])>|\bsed\b[^|;&]*-i|\btee\b|\bpython3?\b|\bnode +-e|\bperl\b|\b(cp|mv|rm|truncate|patch)\b|git +(checkout|restore|apply)' <<<"$stripped"; then
-      block "Bash で src/ のファイルを書き換えることはできません。Edit / Write ツールを使ってください（本体からは red / green エージェント経由で）。"
-    fi
+    while IFS= read -r seg; do
+      [[ "$seg" == *src/* ]] || continue
+      # src/ へのリダイレクト（> src/x、>> src/x）
+      grep -Eq '>+ *[^ ]*src/' <<<"$seg" && block "$bash_msg"
+      # src/ を書き換えうるコマンド
+      grep -Eq '\b(tee|rm|truncate|patch|python3?|perl)\b|\bnode +-e|\bsed\b.* -i|git +(checkout|restore|apply)' <<<"$seg" && block "$bash_msg"
+      # cp / mv のコピー先（最後の引数）が src/
+      grep -Eq '\b(cp|mv)\b.*src/[^ ]*[[:space:]]*$' <<<"$seg" && block "$bash_msg"
+    done < <(sed -E 's/[0-9]*>&[0-9]+//g; s/(\|\||&&|[|;&])/\n/g' <<<"$cmd")
     ;;
 esac
 exit 0
