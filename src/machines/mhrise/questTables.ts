@@ -1,3 +1,5 @@
+import type { Point } from "./pointModes";
+
 export const FIELDS = ["大社跡", "寒冷群島", "溶岩洞"] as const;
 // 前兆の種類
 // - 書き換え：フェイク前兆の動きだったのが、ある瞬間に本前兆に書き換わるもの。
@@ -223,10 +225,12 @@ export const calcTableRates = (questCount: number, field: Field, omen: Omen) => 
   } as const;
 };
 
-// 1回分のクエストで見た情報（どのフィールドに、どの前兆で行ったか）
+// 1回分のクエストで見た情報（どのフィールドに、どの前兆で、どの規定ポイントで行ったか）
 export type QuestRecord = {
   field: Field;
   omen: Omen;
+  // そのクエストに入った規定ポイント（モードからの設定推測に使う）
+  point: Point;
 };
 
 // テーブルごとに、1回目からの見込みをすべて掛け合わせる（そのテーブルで、この履歴になる見込み）
@@ -276,15 +280,19 @@ export type QuestState = {
   history: QuestRecord[];
   // 本前兆（または書き換え）で確定したテーブル予想（配列の 0 番目が 1 回目の予想）
   predictions: Prediction[];
+  // 記録したすべてのクエストの規定ポイント（古い順）。
+  // モードの移り方は予想の区切りと関係なく続くので、本前兆・書き換えで history を空にしても消さない
+  pointLog: Point[];
 };
 
-export const INITIAL_QUEST_STATE: QuestState = { history: [], predictions: [] };
+export const INITIAL_QUEST_STATE: QuestState = { history: [], predictions: [], pointLog: [] };
 
 // 前兆ボタンを押したときの状態の変化
 // - フェイク前兆：履歴に追加して予想を続ける（7 回目にフェイク前兆はないので、6 回目までのときだけ）
 // - 本前兆：本前兆の回も含めた履歴で予想を確定し、履歴を空にして次の予想を始める
 // - 書き換え：本前兆に書き換わるので、本前兆と同じく予想を確定する。
 //   ただし元はフェイク前兆なので、フェイク前兆のない 7 回目には起こらない（state をそのまま返す）
+// 記録したときは、そのクエストの規定ポイントを pointLog の最後に足す（記録しないときは足さない）
 export const recordOmen = (state: QuestState, record: QuestRecord): QuestState => {
   const history = [...state.history, record];
   const { omen } = record;
@@ -292,12 +300,13 @@ export const recordOmen = (state: QuestState, record: QuestRecord): QuestState =
     // 7 回目にフェイク前兆（とそれが書き換わったもの）はないので、記録しない
     return state;
   }
+  const pointLog = [...state.pointLog, record.point];
   if (omen === "フェイク前兆") {
-    return { ...state, history };
+    return { ...state, history, pointLog };
   }
   // 本前兆・書き換え：その回も含めた履歴で予想を確定し、履歴を空にして次の予想を始める
   const prediction = { questCount: history.length, omen, rates: calcCumulativeTableRates(history) };
-  return { history: [], predictions: [...state.predictions, prediction] };
+  return { history: [], predictions: [...state.predictions, prediction], pointLog };
 };
 
 // テーブル名（表示順。同率で一番高いときは先のテーブルを予想する）

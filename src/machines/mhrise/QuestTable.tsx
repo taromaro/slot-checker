@@ -56,7 +56,8 @@ export const QuestTable = () => {
             key={item}
             className="cursor-pointer rounded-lg border px-3 py-2 text-sm font-bold transition-colors duration-200 select-none active:bg-yellow-300"
             onClick={() => {
-              const next = recordOmen(questState, { field, omen: item });
+              // 規定ポイントの選択は次の段階で入れる。それまでは 200 として記録する（100 以外なのでモード推測に影響しない）
+              const next = recordOmen(questState, { field, omen: item, point: 200 });
               // 状態が変わらなかった操作（打ち止めなど）は戻す対象にしない
               if (next === questState) return;
               setUndoStack([...undoStack, questState]);
