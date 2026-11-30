@@ -13,180 +13,176 @@ export const FIELD_BG: Record<Field, string> = {
 export type Field = (typeof FIELDS)[number];
 export type Omen = (typeof OMENS)[number];
 type FieldRates = Record<Field, number>;
-type Quest = {
+// 1回分のクエスト：成功期待度と、前兆別・フィールド別の選択率
+interface RoundWithFake {
+  expectation: number; // 成功期待度（%）
   本前兆: FieldRates;
-  フェイク前兆?: FieldRates;
-};
-type Table = {
+  フェイク前兆: FieldRates;
+}
+// 最後の回：必ず本前兆なので、フェイク前兆の選択率がない
+interface RoundWithoutFake {
+  expectation: number;
+  本前兆: FieldRates;
+  フェイク前兆?: never;
+}
+interface Table {
   name: string;
-  quest: Quest[];
-  questExpectation: number[];
-};
+  // 配列の 0 番目が 1 回目。最後の回だけフェイク前兆がない
+  rounds: [...RoundWithFake[], RoundWithoutFake];
+}
 export const tableA: Table = {
   name: "テーブルA",
-  // クエスト回数ごとの、前兆別・フィールド別の選択率（配列の 0 番目が 1 回目）
-  quest: [
+  // クエスト回数ごとの、成功期待度と前兆別・フィールド別の選択率（配列の 0 番目が 1 回目）
+  rounds: [
     // 1回目
     {
+      expectation: 0.4,
       本前兆: { 大社跡: 58.9, 寒冷群島: 33.3, 溶岩洞: 7.8 },
       フェイク前兆: { 大社跡: 89.7, 寒冷群島: 10.0, 溶岩洞: 0.3 },
     },
     // 2回目
     {
+      expectation: 30.1,
       本前兆: { 大社跡: 25.5, 寒冷群島: 66.7, 溶岩洞: 7.8 },
       フェイク前兆: { 大社跡: 9.7, 寒冷群島: 90.0, 溶岩洞: 0.3 },
     },
     // 3回目
     {
+      expectation: 9.8,
       本前兆: { 大社跡: 66.7, 寒冷群島: 25.5, 溶岩洞: 7.8 },
       フェイク前兆: { 大社跡: 90.0, 寒冷群島: 9.7, 溶岩洞: 0.3 },
     },
     // 4回目
     {
+      expectation: 44.9,
       本前兆: { 大社跡: 25.5, 寒冷群島: 66.7, 溶岩洞: 7.8 },
       フェイク前兆: { 大社跡: 9.7, 寒冷群島: 90.0, 溶岩洞: 0.3 },
     },
     // 5回目
     {
+      expectation: 9.8,
       本前兆: { 大社跡: 66.7, 寒冷群島: 25.5, 溶岩洞: 7.8 },
       フェイク前兆: { 大社跡: 90.0, 寒冷群島: 9.7, 溶岩洞: 0.3 },
     },
     // 6回目
     {
+      expectation: 30.1,
       本前兆: { 大社跡: 25.5, 寒冷群島: 66.7, 溶岩洞: 7.8 },
       フェイク前兆: { 大社跡: 9.7, 寒冷群島: 90.0, 溶岩洞: 0.3 },
     },
     // 7回目
     {
+      expectation: 100,
       本前兆: { 大社跡: 66.7, 寒冷群島: 25.5, 溶岩洞: 7.8 },
     },
   ],
-  // クエスト回数ごとの成功期待度（配列の 0 番目が 1 回目）
-  questExpectation: [
-    0.4, // 1回目
-    30.1, // 2回目
-    9.8, // 3回目
-    44.9, // 4回目
-    9.8, // 5回目
-    30.1, // 6回目
-    100, // 7回目
-  ],
 };
 
-export const tableB = {
+export const tableB: Table = {
   name: "テーブルB",
-  // クエスト回数ごとの、前兆別・フィールド別の選択率（配列の 0 番目が 1 回目）
-  quest: [
+  // クエスト回数ごとの、成功期待度と前兆別・フィールド別の選択率（配列の 0 番目が 1 回目）
+  rounds: [
     // 1回目
     {
+      expectation: 0.4,
       本前兆: { 大社跡: 58.9, 寒冷群島: 33.3, 溶岩洞: 7.8 },
       フェイク前兆: { 大社跡: 79.7, 寒冷群島: 20.0, 溶岩洞: 0.3 },
     },
     // 2回目
     {
+      expectation: 9.8,
       本前兆: { 大社跡: 66.7, 寒冷群島: 25.5, 溶岩洞: 7.8 },
       フェイク前兆: { 大社跡: 90.0, 寒冷群島: 9.7, 溶岩洞: 0.3 },
     },
     // 3回目
     {
+      expectation: 50.0,
       本前兆: { 大社跡: 25.5, 寒冷群島: 66.7, 溶岩洞: 7.8 },
       フェイク前兆: { 大社跡: 9.7, 寒冷群島: 90.0, 溶岩洞: 0.3 },
     },
     // 4回目
     {
+      expectation: 9.8,
       本前兆: { 大社跡: 66.7, 寒冷群島: 25.5, 溶岩洞: 7.8 },
       フェイク前兆: { 大社跡: 90.0, 寒冷群島: 9.7, 溶岩洞: 0.3 },
     },
     // 5回目
     {
+      expectation: 50.0,
       本前兆: { 大社跡: 25.5, 寒冷群島: 66.7, 溶岩洞: 7.8 },
       フェイク前兆: { 大社跡: 9.7, 寒冷群島: 90.0, 溶岩洞: 0.3 },
     },
     // 6回目
     {
+      expectation: 9.8,
       本前兆: { 大社跡: 66.7, 寒冷群島: 25.5, 溶岩洞: 7.8 },
       フェイク前兆: { 大社跡: 90.0, 寒冷群島: 9.7, 溶岩洞: 0.3 },
     },
     // 7回目
     {
+      expectation: 100,
       本前兆: { 大社跡: 25.5, 寒冷群島: 66.7, 溶岩洞: 7.8 },
     },
   ],
-  // クエスト回数ごとの成功期待度（配列の 0 番目が 1 回目）
-  questExpectation: [
-    0.4, // 1回目
-    9.8, // 2回目
-    50.0, // 3回目
-    9.8, // 4回目
-    50.0, // 5回目
-    9.8, // 6回目
-    100, // 7回目
-  ],
 };
 
-export const heavenPrep = {
+export const heavenPrep: Table = {
   name: "天国準備",
-  // クエスト回数ごとの、前兆別・フィールド別の選択率（配列の 0 番目が 1 回目）
-  quest: [
+  // クエスト回数ごとの、成功期待度と前兆別・フィールド別の選択率（配列の 0 番目が 1 回目）
+  rounds: [
     // 1回目
     {
+      expectation: 0.4,
       本前兆: { 大社跡: 58.9, 寒冷群島: 33.3, 溶岩洞: 7.8 },
       フェイク前兆: { 大社跡: 67.1, 寒冷群島: 30.0, 溶岩洞: 2.9 },
     },
     // 2回目
     {
+      expectation: 25.0,
       本前兆: { 大社跡: 25.5, 寒冷群島: 66.7, 溶岩洞: 7.8 },
       フェイク前兆: { 大社跡: 7.1, 寒冷群島: 90.0, 溶岩洞: 2.9 },
     },
     // 3回目
     {
+      expectation: 50.0,
       本前兆: { 大社跡: 66.7, 寒冷群島: 25.5, 溶岩洞: 7.8 },
       フェイク前兆: { 大社跡: 90.0, 寒冷群島: 7.1, 溶岩洞: 2.9 },
     },
     // 4回目
     {
+      expectation: 75.0,
       本前兆: { 大社跡: 25.5, 寒冷群島: 66.7, 溶岩洞: 7.8 },
       フェイク前兆: { 大社跡: 7.1, 寒冷群島: 90.0, 溶岩洞: 2.9 },
     },
     // 5回目
     {
+      expectation: 50.0,
       本前兆: { 大社跡: 66.7, 寒冷群島: 25.5, 溶岩洞: 7.8 },
       フェイク前兆: { 大社跡: 90.0, 寒冷群島: 7.1, 溶岩洞: 2.9 },
     },
     // 6回目
     {
+      expectation: 75.0,
       本前兆: { 大社跡: 25.5, 寒冷群島: 66.7, 溶岩洞: 7.8 },
       フェイク前兆: { 大社跡: 7.1, 寒冷群島: 90.0, 溶岩洞: 2.9 },
     },
     // 7回目
     {
+      expectation: 100,
       本前兆: { 大社跡: 66.7, 寒冷群島: 25.5, 溶岩洞: 7.8 },
     },
   ],
-  // クエスト回数ごとの成功期待度（配列の 0 番目が 1 回目）
-  questExpectation: [
-    0.4, // 1回目
-    25.0, // 2回目
-    50.0, // 3回目
-    75.0, // 4回目
-    50.0, // 5回目
-    75.0, // 6回目
-    100, // 7回目
-  ],
 };
 
-export const heaven = {
+export const heaven: Table = {
   name: "天国",
-  // クエスト回数ごとの、前兆別・フィールド別の選択率（配列の 0 番目が 1 回目）
-  quest: [
+  // クエスト回数ごとの、成功期待度と前兆別・フィールド別の選択率（配列の 0 番目が 1 回目）
+  rounds: [
     // 1回目
     {
+      expectation: 100,
       本前兆: { 大社跡: 58.9, 寒冷群島: 33.3, 溶岩洞: 7.8 },
     },
-  ],
-  // クエスト回数ごとの成功期待度（配列の 0 番目が 1 回目）
-  questExpectation: [
-    100, // 1回目
   ],
 };
 
@@ -196,16 +192,17 @@ const tableSelectionRate = (table: Table, questCount: number, field: Field, omen
     return 0;
   }
 
-  if (questCount > table.quest.length) {
+  if (questCount > table.rounds.length) {
     return 0;
   }
+  const round = table.rounds[questCount - 1];
   // 書き換えは、フィールドがフェイク前兆の選択率で選ばれていたので、計算ではフェイク前兆として扱う
   const selectedAs = omen === "本前兆" ? "本前兆" : "フェイク前兆";
   // その前兆になる見込み：本前兆はクエスト成功期待度、フェイク前兆は（100 − 成功期待度）
-  const expectation = table.questExpectation[questCount - 1];
+  const expectation = round.expectation;
   const omenRate = selectedAs === "本前兆" ? expectation : 100 - expectation;
   // その前兆のときに、このフィールドが選ばれる見込み
-  const fieldRate = table.quest[questCount - 1][selectedAs]?.[field] ?? 0;
+  const fieldRate = round[selectedAs]?.[field] ?? 0;
   return omenRate * fieldRate;
 };
 
