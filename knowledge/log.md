@@ -2,6 +2,8 @@
 
 ## 2026-11-28
 
+- **Addition**: [カムラポイントモード](mhrise/point-modes.md) を追加。なな徹のカムラポイント解析ページ（更新日 2026/03/25）から、規定ポイント振り分けとモード移行率を書き起こした。目視の突き合わせがまだなので `status: draft`。
+- **Addition**: [設定推測（カムラポイントモードから）](mhrise/mode-setting-estimation.md) を追加。100pt をモードD確定とみなし、D → D かどうかで設定を推測する設計（ユーザーと決めた。未実装なので draft）。
 - **Update**: [テーブル推測](mhrise/table-estimation.md) に前兆「書き換え」を追記。計算はフェイク前兆、状態の変化は本前兆と同じ。7回目には起こらない。仕様はユーザーから聞いたもの（出典ページに記載なし）。「今後の候補」の設定推測は実装済みと注記した。
 - **Update**: [設定推測（テーブル移行から）](mhrise/setting-estimation.md) の「画面」と「実装」に、低設定（1〜3）・高設定（4〜6）の合計表示と `calcSettingGroupRates` を追記（ユーザーの依頼）。丸める前の値を足す。
 - **Update**: [設定推測（テーブル移行から）](mhrise/setting-estimation.md) に、低設定と高設定の比（`低:高 = 1.70 : 1` の形）と `formatSettingGroupRatio` を追記（ユーザーが表示の形を選んだ）。
