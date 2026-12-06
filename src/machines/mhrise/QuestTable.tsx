@@ -1,5 +1,7 @@
 import { useState } from "react";
 
+import type { Point } from "./pointModes";
+import { calcModeSettingRates, combineSettingRates, POINTS } from "./pointModes";
 import {
   calcCumulativeTableRates,
   Field,
@@ -16,11 +18,29 @@ import {
   calcSettingRates,
   formatSettingGroupRatio,
 } from "./settingEstimation";
+import type { Setting } from "./tableTransitions";
 import { SETTINGS } from "./tableTransitions";
+
+// 割合が出ている（全設定 0 ではない）か
+const hasRates = (rates: Record<Setting, number>) => SETTINGS.some((s) => rates[s] !== 0);
+
+// 設定1〜6 の割合を小数1桁で並べる
+const SettingRateList = ({ rates }: { rates: Record<Setting, number> }) => (
+  <dl className="grid grid-cols-6 gap-1 text-center text-xs">
+    {SETTINGS.map((setting) => (
+      <div key={setting}>
+        <dt className="text-gray-600">設定{setting}</dt>
+        <dd className="font-bold tabular-nums">{rates[setting].toFixed(1)}%</dd>
+      </div>
+    ))}
+  </dl>
+);
 
 export const QuestTable = () => {
   // 次のクエストで選ぶフィールド（前兆ボタンを押したときに履歴へ記録する）
   const [field, setField] = useState<Field>("大社跡");
+  // 次のクエストの規定ポイント（未選択のあいだは前兆ボタンを押せない）
+  const [point, setPoint] = useState<Point | null>(null);
   // 進行中の予想のクエスト履歴と、本前兆で確定した予想
   const [questState, setQuestState] = useState(INITIAL_QUEST_STATE);
   // 「一つ前に戻す」用に、前兆ボタンで状態が変わる直前の state を積んでおく
@@ -29,8 +49,13 @@ export const QuestTable = () => {
   const result = calcCumulativeTableRates(questState.history);
   // 確定した予想（古い順）から求めた各設定の割合（予想が 2 個以上のときだけ表示する）
   const settingRates = calcSettingRates(questState.predictions.map((p) => p.rates));
+  // 規定ポイントの記録から求めた各設定の割合（100pt の次の回が無いうちは全設定 0）
+  const modeSettingRates = calcModeSettingRates(questState.pointLog);
+  // テーブルからとモードからを、丸める前の値で合わせた割合
+  const combinedSettingRates = combineSettingRates(settingRates, modeSettingRates);
   // 低設定（1〜3）・高設定（4〜6）の割合（丸める前の値の合計）
-  const settingGroupRates = calcSettingGroupRates(settingRates);
+  const settingGroupRates = calcSettingGroupRates(combinedSettingRates);
+  const showSettingSection = questState.predictions.length > 0 || hasRates(modeSettingRates);
   return (
     <section className="rounded-xl border border-gray-300 bg-white p-3">
       <h2 className="mb-2 text-lg font-bold">クエストテーブル</h2>
@@ -51,18 +76,39 @@ export const QuestTable = () => {
         ))}
       </div>
       <div className="mt-3 grid grid-cols-3 gap-2">
+        {POINTS.map((item) => (
+          <label
+            key={item}
+            className="flex cursor-pointer items-center justify-center gap-1 rounded-lg border px-2 py-2 text-sm font-bold select-none has-checked:border-4 has-checked:border-red-500"
+          >
+            <input
+              checked={item === point}
+              type="radio"
+              name="point"
+              onChange={() => setPoint(item)}
+            />
+            {item}pt
+          </label>
+        ))}
+      </div>
+      <div className="mt-3 grid grid-cols-3 gap-2">
         {OMENS.map((item) => (
           <button
             key={item}
-            className="cursor-pointer rounded-lg border px-3 py-2 text-sm font-bold transition-colors duration-200 select-none active:bg-yellow-300"
-            onClick={() => {
-              // 規定ポイントの選択は次の段階で入れる。それまでは 200 として記録する（100 以外なのでモード推測に影響しない）
-              const next = recordOmen(questState, { field, omen: item, point: 200 });
-              // 状態が変わらなかった操作（打ち止めなど）は戻す対象にしない
-              if (next === questState) return;
-              setUndoStack([...undoStack, questState]);
-              setQuestState(next);
-            }}
+            disabled={point === null}
+            className="cursor-pointer rounded-lg border px-3 py-2 text-sm font-bold transition-colors duration-200 select-none active:bg-yellow-300 disabled:cursor-not-allowed disabled:opacity-40"
+            // 規定ポイント未選択のときはボタンが disabled なので、押したときの処理も持たせない
+            onClick={
+              point === null
+                ? undefined
+                : () => {
+                    const next = recordOmen(questState, { field, omen: item, point });
+                    // 状態が変わらなかった操作（打ち止めなど）は戻す対象にしない
+                    if (next === questState) return;
+                    setUndoStack([...undoStack, questState]);
+                    setQuestState(next);
+                  }
+            }
           >
             {item}
           </button>
@@ -160,26 +206,36 @@ export const QuestTable = () => {
           ))}
         </ol>
       )}
-      {/* 本前兆で確定した予想の並びから設定を推測する（予想が無いうちは出さない） */}
-      {questState.predictions.length > 0 && (
+      {/* テーブル予想の並びと規定ポイントの記録から設定を推測する（どちらも材料が無いうちは出さない） */}
+      {showSettingSection && (
         <section
           aria-label="設定推測"
           className="mt-4 rounded-lg border border-gray-300 bg-gray-50 p-2"
         >
           <h3 className="mb-1 text-sm font-bold">設定推測</h3>
-          {questState.predictions.length < 2 ? (
-            // テーブル移行が 1 回もないと設定差が出ないので、案内だけ出す
-            <p className="text-xs text-gray-600">本前兆2回目から設定の割合を表示します。</p>
-          ) : (
-            <>
-              <dl className="grid grid-cols-6 gap-1 text-center text-xs">
-                {SETTINGS.map((setting) => (
-                  <div key={setting}>
-                    <dt className="text-gray-600">設定{setting}</dt>
-                    <dd className="font-bold tabular-nums">{settingRates[setting].toFixed(1)}%</dd>
-                  </div>
-                ))}
-              </dl>
+          <div aria-label="テーブルから" className="mt-1">
+            <h4 className="text-xs font-bold">テーブルから</h4>
+            {questState.predictions.length < 2 ? (
+              // テーブル移行が 1 回もないと設定差が出ないので、案内だけ出す
+              <p className="text-xs text-gray-600">本前兆2回目から設定の割合を表示します。</p>
+            ) : (
+              <SettingRateList rates={settingRates} />
+            )}
+          </div>
+          <div aria-label="モードから" className="mt-2">
+            <h4 className="text-xs font-bold">モードから</h4>
+            {hasRates(modeSettingRates) ? (
+              <SettingRateList rates={modeSettingRates} />
+            ) : (
+              <p className="text-xs text-gray-600">
+                100pt の次のクエストから設定の割合を表示します。
+              </p>
+            )}
+          </div>
+          {hasRates(combinedSettingRates) && (
+            <div aria-label="合算" className="mt-2">
+              <h4 className="text-xs font-bold">合算</h4>
+              <SettingRateList rates={combinedSettingRates} />
               {/* 設定1〜6 の丸める前の値を、低設定・高設定にまとめて出す */}
               <dl className="mt-1 grid grid-cols-2 gap-1 text-center text-xs">
                 <div>
@@ -195,7 +251,7 @@ export const QuestTable = () => {
               <p className="mt-1 text-center text-xs font-bold tabular-nums">
                 {`低:高 = ${formatSettingGroupRatio(settingGroupRates)}`}
               </p>
-            </>
+            </div>
           )}
         </section>
       )}

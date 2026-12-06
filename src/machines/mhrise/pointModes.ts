@@ -1,5 +1,5 @@
-import { SETTINGS } from "./tableTransitions";
 import type { Setting } from "./tableTransitions";
+import { SETTINGS } from "./tableTransitions";
 
 // クエストに入るときの規定ポイント（カムラポイント）の候補
 export const POINTS = [100, 200, 300, 400, 500, 600] as const;
